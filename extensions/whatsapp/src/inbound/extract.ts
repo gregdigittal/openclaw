@@ -143,6 +143,30 @@ export function extractMediaPlaceholder(
   if (message.stickerMessage) {
     return "<media:sticker>";
   }
+  // Poll creation messages (V1/V2/V3/V4/V5)
+  const pollCreation =
+    message.pollCreationMessage ??
+    message.pollCreationMessageV2 ??
+    message.pollCreationMessageV3;
+  if (pollCreation) {
+    const question = pollCreation.name ?? "Poll";
+    const options = (pollCreation.options ?? [])
+      .map(
+        (opt: { optionName?: string | null }, i: number) =>
+          `${i + 1}. ${opt.optionName ?? ""}`,
+      )
+      .join("\n");
+    return `<media:poll>\n${question}\n${options}`;
+  }
+  // Poll vote update messages
+  if (message.pollUpdateMessage) {
+    return "<media:poll-vote>";
+  }
+  // Reaction messages
+  if (message.reactionMessage) {
+    const emoji = message.reactionMessage.text ?? "";
+    return emoji ? `<reaction:${emoji}>` : "<reaction:removed>";
+  }
   return undefined;
 }
 
