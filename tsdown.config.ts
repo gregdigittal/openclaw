@@ -148,6 +148,12 @@ export default defineConfig([
     outDir: "dist/plugin-sdk",
   }),
   nodeBuildConfig({
+    // Plugin runtime module — the lazy resolver walks up from import.meta.url
+    // looking for runtime/index.{ts,js}. In production Docker builds /app/src/
+    // is absent, so this must be compiled into dist/runtime/index.js.
+    entry: { "runtime/index": "src/plugins/runtime/index.ts" },
+  }),
+  nodeBuildConfig({
     // Bundle bundled plugin entrypoints so built gateway startup can load JS
     // directly from dist/extensions instead of transpiling extensions/*.ts via Jiti.
     entry: bundledPluginBuildEntries,
