@@ -1494,6 +1494,8 @@ export type PluginHookMessageContext = {
   channelId: string;
   accountId?: string;
   conversationId?: string;
+  sessionKey?: string;
+  agentId?: string;
 };
 
 export type PluginHookInboundClaimContext = PluginHookMessageContext & {
