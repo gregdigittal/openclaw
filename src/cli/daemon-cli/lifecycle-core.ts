@@ -336,6 +336,7 @@ export async function runServiceRestart(params: {
   postRestartCheck?: (ctx: RestartPostCheckContext) => Promise<GatewayServiceRestartResult | void>;
   onBeforeRestartAction?: () => Promise<void> | void;
   onNotLoaded?: (ctx: NotLoadedActionContext) => Promise<NotLoadedActionResult | null>;
+  onScheduled?: () => void;
 }): Promise<boolean> {
   const json = Boolean(params.opts?.json);
   const { stdout, emit, fail } = createActionIO({ action: "restart", json });
@@ -432,6 +433,7 @@ export async function runServiceRestart(params: {
     }
     let restartStatus = describeGatewayServiceRestart(params.serviceNoun, restartResult);
     if (restartStatus.scheduled) {
+      params.onScheduled?.();
       emit({
         ok: true,
         result: restartStatus.daemonActionResult,
@@ -449,6 +451,7 @@ export async function runServiceRestart(params: {
       if (postRestartResult) {
         restartStatus = describeGatewayServiceRestart(params.serviceNoun, postRestartResult);
         if (restartStatus.scheduled) {
+          params.onScheduled?.();
           emit({
             ok: true,
             result: restartStatus.daemonActionResult,
