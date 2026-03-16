@@ -76,10 +76,9 @@ describe("loadEnabledBundleMcpConfig", () => {
 
       expect(loaded.diagnostics).toEqual([]);
       expect(loaded.config.mcpServers.bundleProbe?.command).toBe("node");
-      expect(loaded.config.mcpServers.bundleProbe?.args).toHaveLength(1);
-      expect(path.resolve(loaded.config.mcpServers.bundleProbe?.args?.[0] ?? "")).toBe(
-        path.resolve(resolvedServerPath),
-      );
+      const args = loaded.config.mcpServers.bundleProbe?.args as string[] | undefined;
+      expect(args).toHaveLength(1);
+      expect(await fs.realpath(args![0])).toBe(resolvedServerPath);
     } finally {
       env.restore();
     }
