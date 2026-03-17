@@ -68,9 +68,9 @@ function nodeBuildConfig(config: UserConfig): UserConfig {
     ...config,
     env,
     fixedExtension: false,
-    platform: "node",
+    platform: "node" as const,
     inputOptions: buildInputOptions,
-  };
+  } as const;
 }
 
 function listBundledPluginBuildEntries(): Record<string, string> {
@@ -201,4 +201,4 @@ export default defineConfig([
       neverBundle: ["@lancedb/lancedb"],
     },
   }),
-]);
+] as unknown as Parameters<typeof defineConfig>[0]);
