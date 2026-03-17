@@ -12,6 +12,11 @@ export type {
   TelegramActionConfig,
   TelegramNetworkConfig,
 } from "../config/types.js";
+export type {
+  ChannelAcpBindingAdapter,
+  ChannelAcpBindingConversationRef,
+  ChannelAcpBindingMatch,
+} from "../channels/plugins/types.adapters.js";
 export type { InspectedTelegramAccount } from "../../extensions/telegram/src/account-inspect.js";
 export type { ResolvedTelegramAccount } from "../../extensions/telegram/src/accounts.js";
 export type { TelegramProbe } from "../../extensions/telegram/src/probe.js";
@@ -24,7 +29,6 @@ export type { StickerMetadata } from "../../extensions/telegram/src/bot/types.js
 export { emptyPluginConfigSchema } from "../plugins/config-schema.js";
 export { DEFAULT_ACCOUNT_ID, normalizeAccountId } from "../routing/session-key.js";
 export { parseTelegramTopicConversation } from "../acp/conversation-id.js";
-
 export {
   PAIRING_APPROVED_MESSAGE,
   applyAccountNameToChannelSection,
