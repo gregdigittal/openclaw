@@ -143,29 +143,30 @@ export function extractMediaPlaceholder(
   if (message.stickerMessage) {
     return "<media:sticker>";
   }
-  // Poll creation messages (V1/V2/V3/V4/V5)
+  // Poll creation messages (V1/V2/V3)
   const pollCreation =
     message.pollCreationMessage ??
     message.pollCreationMessageV2 ??
     message.pollCreationMessageV3;
   if (pollCreation) {
-    const question = pollCreation.name ?? "Poll";
+    const question = (pollCreation.name ?? "Poll").trim();
     const options = (pollCreation.options ?? [])
-      .map(
-        (opt: { optionName?: string | null }, i: number) =>
-          `${i + 1}. ${opt.optionName ?? ""}`,
-      )
+      .map((opt, i) => `${i + 1}. ${(opt.optionName ?? "").trim()}`)
       .join("\n");
-    return `<media:poll>\n${question}\n${options}`;
+    return options ? `<media:poll>\n${question}\n${options}` : `<media:poll>\n${question}`;
   }
   // Poll vote update messages
   if (message.pollUpdateMessage) {
     return "<media:poll-vote>";
   }
-  // Reaction messages
+  // Emoji reaction messages
   if (message.reactionMessage) {
-    const emoji = message.reactionMessage.text ?? "";
+    const emoji = (message.reactionMessage.text ?? "").trim();
     return emoji ? `<reaction:${emoji}>` : "<reaction:removed>";
+  }
+  // WhatsApp event messages (group invites, scheduled calls, etc.)
+  if (message.eventMessage) {
+    return "<media:event>";
   }
   return undefined;
 }
