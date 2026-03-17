@@ -12,7 +12,8 @@ import {
 
 const OPENAI_CODEX_CALLBACK_PORT = 1455;
 
-async function detectOpenAICodexCallbackPortConflict(): Promise<string | null> {
+/** Non-null return means the port is occupied; `owner` is the process name when available. */
+async function detectOpenAICodexCallbackPortConflict(): Promise<{ owner?: string } | null> {
   try {
     await tryListenOnPort({
       port: OPENAI_CODEX_CALLBACK_PORT,
@@ -24,16 +25,17 @@ async function detectOpenAICodexCallbackPortConflict(): Promise<string | null> {
     if (!isErrno(err) || err.code !== "EADDRINUSE") {
       return null;
     }
-    return (await describePortOwner(OPENAI_CODEX_CALLBACK_PORT)) ?? "";
+    const owner = await describePortOwner(OPENAI_CODEX_CALLBACK_PORT);
+    return { owner: owner ?? undefined };
   }
 }
 
-function buildOpenAICodexCallbackPortConflictNote(details?: string | null): string {
+function buildOpenAICodexCallbackPortConflictNote(conflict: { owner?: string }): string {
   return [
     `Detected another local process already listening on localhost:${OPENAI_CODEX_CALLBACK_PORT}.`,
     "OpenAI Codex browser callback will not complete automatically in this state.",
     "Finish sign-in in the browser, then paste the full redirect URL back here.",
-    ...(details ? ["", "Port listener details:", details] : []),
+    ...(conflict.owner ? ["", "Port listener details:", conflict.owner] : []),
   ].join("\n");
 }
 
@@ -62,11 +64,13 @@ export async function loginOpenAICodexOAuth(params: {
           "A URL will be shown for you to open in your LOCAL browser.",
           "After signing in, paste the redirect URL back here.",
         ].join("\n")
-      : [
-          "Browser will open for OpenAI authentication.",
-          "If the callback doesn't auto-complete, paste the redirect URL.",
-          "OpenAI OAuth uses localhost:1455 for the callback.",
-        ].join("\n"),
+      : callbackPortConflict !== null
+        ? "Browser will open for OpenAI authentication."
+        : [
+            "Browser will open for OpenAI authentication.",
+            "If the callback doesn't auto-complete, paste the redirect URL.",
+            "OpenAI OAuth uses localhost:1455 for the callback.",
+          ].join("\n"),
     "OpenAI Codex OAuth",
   );
   if (callbackPortConflict !== null) {
