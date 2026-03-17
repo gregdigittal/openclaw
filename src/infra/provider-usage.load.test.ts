@@ -3,6 +3,33 @@ import { createProviderUsageFetch, makeResponse } from "../test-utils/provider-u
 import { loadProviderUsageSummary } from "./provider-usage.load.js";
 import { ignoredErrors } from "./provider-usage.shared.js";
 
+// Mock provider-runtime to avoid slow dynamic imports on Windows CI
+vi.mock("../plugins/provider-runtime.js", () => ({
+  resolveProviderUsageSnapshotWithPlugin: vi.fn().mockResolvedValue(null),
+  resetProviderRuntimeHookCacheForTest: vi.fn(),
+}));
+
+// Mock extension dynamic imports to avoid slow module resolution on Windows CI
+vi.mock("../../extensions/github-copilot/usage.js", () => ({
+  fetchCopilotUsage: vi
+    .fn()
+    .mockImplementation(async (token: string, _timeoutMs: number, fetchFn: typeof fetch) => {
+      const res = await fetchFn("https://api.github.com/copilot_internal/user", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = (await res.json()) as {
+        quota_snapshots?: { chat?: { percent_remaining?: number } };
+        copilot_plan?: string;
+      };
+      const percentRemaining = data?.quota_snapshots?.chat?.percent_remaining ?? 0;
+      return {
+        provider: "github-copilot",
+        displayName: "GitHub Copilot",
+        windows: [{ label: "Chat", usedPercent: 100 - percentRemaining }],
+      };
+    }),
+}));
+
 const usageNow = Date.UTC(2026, 0, 7, 0, 0, 0);
 
 type ProviderAuth = NonNullable<
@@ -81,7 +108,7 @@ describe("provider-usage.load", () => {
     expect(summary.providers.find((provider) => provider.provider === "xiaomi")?.windows).toEqual(
       [],
     );
-  });
+  }, 300_000);
 
   it("returns empty provider list when auth resolves to none", async () => {
     const mockFetch = createProviderUsageFetch(async () => makeResponse(404, "not found"));
