@@ -1332,6 +1332,7 @@
                   "reference/prompt-caching",
                   "reference/api-usage-costs",
                   "reference/transcript-hygiene",
+                  "reference/gatefile",
                   "date-time"
                 ]
               },
