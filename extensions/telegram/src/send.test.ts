@@ -472,6 +472,52 @@ describe("sendMessageTelegram", () => {
     }
   });
 
+  it("falls back to plain text when Telegram rejects HTML as empty text (Mode E)", async () => {
+    const cases = [
+      {
+        name: "newer 'text must be non-empty' wording",
+        error: new Error("400: Bad Request: text must be non-empty"),
+      },
+      {
+        name: "older 'message text is empty' wording",
+        error: new Error("400: Bad Request: message text is empty"),
+      },
+    ] as const;
+
+    for (const testCase of cases) {
+      const sendMessage = vi
+        .fn()
+        .mockRejectedValueOnce(testCase.error)
+        .mockResolvedValueOnce({
+          message_id: 99,
+          chat: { id: "123" },
+        });
+      const api = { sendMessage } as unknown as {
+        sendMessage: typeof sendMessage;
+      };
+
+      // Use textMode:"html" so the text is sent as-is HTML (no markdown→HTML
+      // conversion that might produce empty output for edge-case inputs).
+      const res = await sendMessageTelegram("123", "<b>test</b>", {
+        token: "tok",
+        api,
+        textMode: "html",
+      });
+
+      expect(sendMessage, testCase.name).toHaveBeenCalledTimes(2);
+      // First call: HTML with parse_mode
+      expect(sendMessage.mock.calls[0]?.[2], testCase.name).toEqual(
+        expect.objectContaining({ parse_mode: "HTML" }),
+      );
+      // Second call: plain text fallback (no parse_mode)
+      expect(sendMessage.mock.calls[1]?.[2], testCase.name).toBeUndefined();
+      expect(sendMessage.mock.calls[1]?.[1], testCase.name).toBe("<b>test</b>");
+      expect(res.messageId, testCase.name).toBe("99");
+
+      sendMessage.mockClear();
+    }
+  });
+
   it("fails when Telegram text send returns no message_id", async () => {
     const sendMessage = vi.fn().mockResolvedValue({
       chat: { id: "123" },
@@ -923,25 +969,25 @@ describe("sendMessageTelegram", () => {
     expect(sendMessage).toHaveBeenCalledTimes(1);
   });
 
-  it("does not retry generic grammY failed-after envelopes for non-idempotent sends", async () => {
+  it("retries grammY failed-after envelopes for non-idempotent sends (network-only pre-connect)", async () => {
     const chatId = "123";
     const sendMessage = vi
       .fn()
       .mockRejectedValueOnce(
         new Error("Network request for 'sendMessage' failed after 1 attempts."),
-      );
+      )
+      .mockResolvedValueOnce({ message_id: 42, chat: { id: chatId } });
     const api = { sendMessage } as unknown as {
       sendMessage: typeof sendMessage;
     };
 
-    await expect(
-      sendMessageTelegram(chatId, "hi", {
-        token: "tok",
-        api,
-        retry: { attempts: 2, minDelayMs: 0, maxDelayMs: 0, jitter: 0 },
-      }),
-    ).rejects.toThrow(/failed after 1 attempts/i);
-    expect(sendMessage).toHaveBeenCalledTimes(1);
+    const res = await sendMessageTelegram(chatId, "hi", {
+      token: "tok",
+      api,
+      retry: { attempts: 2, minDelayMs: 0, maxDelayMs: 0, jitter: 0 },
+    });
+    expect(sendMessage).toHaveBeenCalledTimes(2);
+    expect(res.messageId).toBe("42");
   });
 
   it("sends GIF media as animation", async () => {
