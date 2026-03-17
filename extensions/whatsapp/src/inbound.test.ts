@@ -337,6 +337,13 @@ describe("web inbound helpers", () => {
     expect(result).toBe("<event-rsvp:encrypted>");
   });
 
+  it("returns encrypted-update placeholder for secretEncryptedMessage", () => {
+    const result = extractMediaPlaceholder({
+      secretEncryptedMessage: {},
+    } as unknown as import("@whiskeysockets/baileys").proto.IMessage);
+    expect(result).toBe("<media:encrypted-update>");
+  });
+
   it("returns undefined for unrecognized message types", () => {
     const result = extractMediaPlaceholder({} as unknown as import("@whiskeysockets/baileys").proto.IMessage);
     expect(result).toBeUndefined();

@@ -184,6 +184,10 @@ export function extractMediaPlaceholder(
   if ((message as Record<string, unknown>).encEventResponseMessage) {
     return "<event-rsvp:encrypted>";
   }
+  // Secret encrypted messages (used for event cancellation/closing)
+  if ((message as Record<string, unknown>).secretEncryptedMessage) {
+    return "<media:encrypted-update>";
+  }
   return undefined;
 }
 
