@@ -134,7 +134,13 @@ export async function runSessionsSendA2AFlow(params: {
       // blocking the final announce indefinitely.
       await Promise.race([
         _hookChain,
-        new Promise<void>((resolve) => setTimeout(resolve, params.announceTimeoutMs)),
+        new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, params.announceTimeoutMs);
+          _hookChain.then(
+            () => clearTimeout(timer),
+            () => clearTimeout(timer),
+          );
+        }),
       ]);
     }
 
