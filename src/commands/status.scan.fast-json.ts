@@ -5,19 +5,12 @@ import { hasPotentialConfiguredChannels } from "../channels/config-presence.js";
 import { resolveConfigPath, resolveGatewayPort, resolveStateDir } from "../config/paths.js";
 import type { OpenClawConfig } from "../config/types.js";
 import { isSecureWebSocketUrl } from "../gateway/net.js";
-import { probeGateway } from "../gateway/probe.js";
+import type { probeGateway } from "../gateway/probe.js";
 import { resolveOsSummary } from "../infra/os-summary.js";
 import type { MemoryProviderStatus } from "../memory/types.js";
 import { runExec } from "../process/exec.js";
 import type { RuntimeEnv } from "../runtime.js";
-import { getAgentLocalStatuses } from "./status.agent-local.js";
-import {
-  pickGatewaySelfPresence,
-  resolveGatewayProbeAuthResolution,
-} from "./status.gateway-probe.js";
 import type { StatusScanResult } from "./status.scan.js";
-import { getStatusSummary } from "./status.summary.js";
-import { getUpdateCheckResult } from "./status.update.js";
 
 type MemoryStatusSnapshot = MemoryProviderStatus & {
   agentId: string;
@@ -61,6 +54,13 @@ let memorySearchModulePromise: Promise<typeof import("../agents/memory-search.js
 let statusScanDepsRuntimeModulePromise:
   | Promise<typeof import("./status.scan.deps.runtime.js")>
   | undefined;
+let gatewayProbeModulePromise: Promise<typeof import("../gateway/probe.js")> | undefined;
+let statusSummaryModulePromise: Promise<typeof import("./status.summary.js")> | undefined;
+let agentLocalModulePromise: Promise<typeof import("./status.agent-local.js")> | undefined;
+let updateCheckModulePromise: Promise<typeof import("./status.update.js")> | undefined;
+let gatewayProbeHelpersModulePromise:
+  | Promise<typeof import("./status.gateway-probe.js")>
+  | undefined;
 
 function loadPluginRegistryModule() {
   pluginRegistryModulePromise ??= import("../cli/plugin-registry.js");
@@ -90,6 +90,31 @@ function loadMemorySearchModule() {
 function loadStatusScanDepsRuntimeModule() {
   statusScanDepsRuntimeModulePromise ??= import("./status.scan.deps.runtime.js");
   return statusScanDepsRuntimeModulePromise;
+}
+
+function loadGatewayProbeModule() {
+  gatewayProbeModulePromise ??= import("../gateway/probe.js");
+  return gatewayProbeModulePromise;
+}
+
+function loadStatusSummaryModule() {
+  statusSummaryModulePromise ??= import("./status.summary.js");
+  return statusSummaryModulePromise;
+}
+
+function loadAgentLocalModule() {
+  agentLocalModulePromise ??= import("./status.agent-local.js");
+  return agentLocalModulePromise;
+}
+
+function loadUpdateCheckModule() {
+  updateCheckModulePromise ??= import("./status.update.js");
+  return updateCheckModulePromise;
+}
+
+function loadGatewayProbeHelpersModule() {
+  gatewayProbeHelpersModulePromise ??= import("./status.gateway-probe.js");
+  return gatewayProbeHelpersModulePromise;
 }
 
 function shouldSkipMissingConfigFastPath(): boolean {
@@ -236,16 +261,21 @@ async function resolveGatewayProbeSnapshot(params: {
     typeof params.cfg.gateway?.remote?.url === "string" ? params.cfg.gateway.remote.url : "";
   const remoteUrlMissing = isRemoteMode && !remoteUrlRaw.trim();
   const gatewayMode = isRemoteMode ? "remote" : "local";
+  const { resolveGatewayProbeAuthResolution } = await loadGatewayProbeHelpersModule();
   const gatewayProbeAuthResolution = resolveGatewayProbeAuthResolution(params.cfg);
   let gatewayProbeAuthWarning = gatewayProbeAuthResolution.warning;
   const gatewayProbe = remoteUrlMissing
     ? null
-    : await probeGateway({
-        url: gatewayConnection.url,
-        auth: gatewayProbeAuthResolution.auth,
-        timeoutMs: Math.min(params.opts.all ? 5000 : 2500, params.opts.timeoutMs ?? 10_000),
-        detailLevel: "presence",
-      }).catch(() => null);
+    : await loadGatewayProbeModule()
+        .then(({ probeGateway }) =>
+          probeGateway({
+            url: gatewayConnection.url,
+            auth: gatewayProbeAuthResolution.auth,
+            timeoutMs: Math.min(params.opts.all ? 5000 : 2500, params.opts.timeoutMs ?? 10_000),
+            detailLevel: "presence",
+          }),
+        )
+        .catch(() => null);
   if (gatewayProbeAuthWarning && gatewayProbe?.ok === false) {
     gatewayProbe.error = gatewayProbe.error
       ? `${gatewayProbe.error}; ${gatewayProbeAuthWarning}`
@@ -264,7 +294,7 @@ async function resolveGatewayProbeSnapshot(params: {
 
 async function resolveMemoryStatusSnapshot(params: {
   cfg: OpenClawConfig;
-  agentStatus: Awaited<ReturnType<typeof getAgentLocalStatuses>>;
+  agentStatus: { defaultId: string | null };
   memoryPlugin: MemoryPluginStatus;
 }): Promise<MemoryStatusSnapshot | null> {
   const { cfg, agentStatus, memoryPlugin } = params;
@@ -344,13 +374,19 @@ export async function scanStatusJsonFast(
   const osSummary = resolveOsSummary();
   const tailscaleMode = cfg.gateway?.tailscale?.mode ?? "off";
   const updateTimeoutMs = opts.all ? 6500 : 2500;
-  const updatePromise = getUpdateCheckResult({
-    timeoutMs: updateTimeoutMs,
-    fetchGit: true,
-    includeRegistry: true,
-  });
-  const agentStatusPromise = getAgentLocalStatuses(cfg);
-  const summaryPromise = getStatusSummary({ config: cfg, sourceConfig: loadedRaw });
+  const updatePromise = loadUpdateCheckModule().then(({ getUpdateCheckResult }) =>
+    getUpdateCheckResult({
+      timeoutMs: updateTimeoutMs,
+      fetchGit: true,
+      includeRegistry: true,
+    }),
+  );
+  const agentStatusPromise = loadAgentLocalModule().then(({ getAgentLocalStatuses }) =>
+    getAgentLocalStatuses(cfg),
+  );
+  const summaryPromise = loadStatusSummaryModule().then(({ getStatusSummary }) =>
+    getStatusSummary({ config: cfg, sourceConfig: loadedRaw }),
+  );
 
   const tailscaleDnsPromise =
     tailscaleMode === "off"
@@ -386,6 +422,7 @@ export async function scanStatusJsonFast(
     gatewayProbe,
   } = gatewaySnapshot;
   const gatewayReachable = gatewayProbe?.ok === true;
+  const { pickGatewaySelfPresence } = await loadGatewayProbeHelpersModule();
   const gatewaySelf = gatewayProbe?.presence
     ? pickGatewaySelfPresence(gatewayProbe.presence)
     : null;
