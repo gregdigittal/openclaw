@@ -282,11 +282,52 @@ describe("web inbound helpers", () => {
     expect(result).toBe("<reaction:removed>");
   });
 
-  it("returns event placeholder for eventMessage", () => {
+  it("returns event placeholder with name and description", () => {
+    const result = extractMediaPlaceholder({
+      eventMessage: {
+        name: "Salsa Night",
+        description: "Dancing at Habima",
+      },
+    } as unknown as import("@whiskeysockets/baileys").proto.IMessage);
+    expect(result).toBe("<media:event>\nSalsa Night\nDancing at Habima");
+  });
+
+  it("returns event placeholder for canceled event", () => {
+    const result = extractMediaPlaceholder({
+      eventMessage: {
+        name: "Yacht Trip",
+        isCanceled: true,
+      },
+    } as unknown as import("@whiskeysockets/baileys").proto.IMessage);
+    expect(result).toBe("<media:event> [CANCELED]\nYacht Trip");
+  });
+
+  it("returns event placeholder with default name", () => {
     const result = extractMediaPlaceholder({
       eventMessage: {},
     } as unknown as import("@whiskeysockets/baileys").proto.IMessage);
-    expect(result).toBe("<media:event>");
+    expect(result).toBe("<media:event>\nEvent");
+  });
+
+  it("returns event-rsvp going placeholder", () => {
+    const result = extractMediaPlaceholder({
+      eventResponseMessage: { response: 1 },
+    } as unknown as import("@whiskeysockets/baileys").proto.IMessage);
+    expect(result).toBe("<event-rsvp:going>");
+  });
+
+  it("returns event-rsvp not-going placeholder", () => {
+    const result = extractMediaPlaceholder({
+      eventResponseMessage: { response: 2 },
+    } as unknown as import("@whiskeysockets/baileys").proto.IMessage);
+    expect(result).toBe("<event-rsvp:not-going>");
+  });
+
+  it("returns event-rsvp with extra guests", () => {
+    const result = extractMediaPlaceholder({
+      eventResponseMessage: { response: 1, extraGuestCount: 3 },
+    } as unknown as import("@whiskeysockets/baileys").proto.IMessage);
+    expect(result).toBe("<event-rsvp:going +3>");
   });
 
   it("returns undefined for unrecognized message types", () => {

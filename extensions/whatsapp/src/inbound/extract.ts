@@ -164,9 +164,21 @@ export function extractMediaPlaceholder(
     const emoji = (message.reactionMessage.text ?? "").trim();
     return emoji ? `<reaction:${emoji}>` : "<reaction:removed>";
   }
-  // WhatsApp event messages (group invites, scheduled calls, etc.)
+  // WhatsApp event messages (group events with name, time, location)
   if (message.eventMessage) {
-    return "<media:event>";
+    const event = message.eventMessage;
+    const name = (event.name ?? "Event").trim();
+    const desc = event.description ? `\n${event.description.trim()}` : "";
+    const canceled = event.isCanceled ? " [CANCELED]" : "";
+    return `<media:event>${canceled}\n${name}${desc}`;
+  }
+  // Event RSVP responses (going / not going / maybe)
+  if (message.eventResponseMessage) {
+    const rsvp = message.eventResponseMessage;
+    const responseType = rsvp.response ?? 0;
+    const label = responseType === 1 ? "going" : responseType === 2 ? "not-going" : "maybe";
+    const extraGuests = rsvp.extraGuestCount ? ` +${rsvp.extraGuestCount}` : "";
+    return `<event-rsvp:${label}${extraGuests}>`;
   }
   return undefined;
 }
