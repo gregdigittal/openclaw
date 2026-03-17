@@ -180,6 +180,10 @@ export function extractMediaPlaceholder(
     const extraGuests = rsvp.extraGuestCount ? ` +${rsvp.extraGuestCount}` : "";
     return `<event-rsvp:${label}${extraGuests}>`;
   }
+  // Encrypted event RSVP (WhatsApp may send the encrypted variant)
+  if ((message as Record<string, unknown>).encEventResponseMessage) {
+    return "<event-rsvp:encrypted>";
+  }
   return undefined;
 }
 
