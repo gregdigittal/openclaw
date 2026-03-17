@@ -434,6 +434,56 @@ export async function monitorWebInbox(options: {
   };
   sock.ev.on("messages.upsert", handleMessagesUpsert);
 
+  // Poll vote updates arrive via messages.update with pollUpdates array.
+  // These are separate from messages.upsert and must be subscribed to explicitly.
+  sock.ev.on(
+    "messages.update",
+    async (updates: Array<{ key: proto.IMessageKey; update: Partial<WAMessage> }>) => {
+      for (const { key, update } of updates) {
+        if (!update.pollUpdates || update.pollUpdates.length === 0) {
+          continue;
+        }
+        const chatJid = key.remoteJid;
+        if (!chatJid) {
+          continue;
+        }
+        inboundLogger.info(
+          {
+            chatId: chatJid,
+            messageId: key.id,
+            voteCount: update.pollUpdates.length,
+          },
+          "poll vote update received",
+        );
+      }
+    },
+  );
+
+  // Emoji reactions arrive via messages.reaction as a dedicated event.
+  sock.ev.on(
+    "messages.reaction",
+    async (
+      reactions: Array<{ key: proto.IMessageKey; reaction: proto.IReaction }>,
+    ) => {
+      for (const { key, reaction } of reactions) {
+        const emoji = reaction.text ?? "";
+        const chatJid = key.remoteJid;
+        if (!chatJid) {
+          continue;
+        }
+        inboundLogger.info(
+          {
+            chatId: chatJid,
+            messageId: key.id,
+            emoji,
+            participant: key.participant,
+          },
+          "reaction received",
+        );
+      }
+    },
+  );
+
   const handleConnectionUpdate = (
     update: Partial<import("@whiskeysockets/baileys").ConnectionState>,
   ) => {

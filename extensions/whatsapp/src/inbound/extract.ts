@@ -143,6 +143,51 @@ export function extractMediaPlaceholder(
   if (message.stickerMessage) {
     return "<media:sticker>";
   }
+  // Poll creation messages (V1/V2/V3)
+  const pollCreation =
+    message.pollCreationMessage ??
+    message.pollCreationMessageV2 ??
+    message.pollCreationMessageV3;
+  if (pollCreation) {
+    const question = (pollCreation.name ?? "Poll").trim();
+    const options = (pollCreation.options ?? [])
+      .map((opt, i) => `${i + 1}. ${(opt.optionName ?? "").trim()}`)
+      .join("\n");
+    return options ? `<media:poll>\n${question}\n${options}` : `<media:poll>\n${question}`;
+  }
+  // Poll vote update messages
+  if (message.pollUpdateMessage) {
+    return "<media:poll-vote>";
+  }
+  // Emoji reaction messages
+  if (message.reactionMessage) {
+    const emoji = (message.reactionMessage.text ?? "").trim();
+    return emoji ? `<reaction:${emoji}>` : "<reaction:removed>";
+  }
+  // WhatsApp event messages (group events with name, time, location)
+  if (message.eventMessage) {
+    const event = message.eventMessage;
+    const name = (event.name ?? "Event").trim();
+    const desc = event.description ? `\n${event.description.trim()}` : "";
+    const canceled = event.isCanceled ? " [CANCELED]" : "";
+    return `<media:event>${canceled}\n${name}${desc}`;
+  }
+  // Event RSVP responses (going / not going / maybe)
+  if (message.eventResponseMessage) {
+    const rsvp = message.eventResponseMessage;
+    const responseType = rsvp.response ?? 0;
+    const label = responseType === 1 ? "going" : responseType === 2 ? "not-going" : "maybe";
+    const extraGuests = rsvp.extraGuestCount ? ` +${rsvp.extraGuestCount}` : "";
+    return `<event-rsvp:${label}${extraGuests}>`;
+  }
+  // Encrypted event RSVP (WhatsApp may send the encrypted variant)
+  if ((message as Record<string, unknown>).encEventResponseMessage) {
+    return "<event-rsvp:encrypted>";
+  }
+  // Secret encrypted messages (used for event cancellation/closing)
+  if ((message as Record<string, unknown>).secretEncryptedMessage) {
+    return "<media:encrypted-update>";
+  }
   return undefined;
 }
 
