@@ -130,7 +130,12 @@ export async function runSessionsSendA2AFlow(params: {
       }
       // Ensure all queued turn hooks complete before the announce step,
       // so users see intermediate turns before the final conclusion.
-      await _hookChain;
+      // Bounded by announceTimeoutMs to prevent a hanging hook from
+      // blocking the final announce indefinitely.
+      await Promise.race([
+        _hookChain,
+        new Promise<void>((resolve) => setTimeout(resolve, params.announceTimeoutMs)),
+      ]);
     }
 
     const announcePrompt = buildAgentToAgentAnnounceContext({
