@@ -154,6 +154,7 @@ const createStubPluginRegistry = (): PluginRegistry => ({
   services: [],
   commands: [],
   diagnostics: [],
+  conversationBindingResolvedHandlers: [],
 });
 
 const hoisted = vi.hoisted(() => ({
