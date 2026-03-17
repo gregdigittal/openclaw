@@ -34,6 +34,7 @@ export const createTestRegistry = (channels: TestChannelRegistration[] = []): Pl
   services: [],
   commands: [],
   diagnostics: [],
+  conversationBindingResolvedHandlers: [],
 });
 
 export const createChannelTestPluginBase = (params: {
